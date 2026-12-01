@@ -12,6 +12,7 @@ const BACKUP_KEYS = [
   "jlpt_autospeak",
   "jlpt_custom_words",
   "jlpt_mastery_v2",
+  "jlpt_review_list",
 ];
 const BACKUP_META = "jlpt_lastbackup"; // ไม่รวมในไฟล์สำรอง
 const BACKUP_SNOOZE = "jlpt_backup_snooze"; // ไม่รวมในไฟล์สำรอง
@@ -234,7 +235,7 @@ function parseBackup(text) {
     };
   }
   if ("jlpt_autospeak" in d) out.jlpt_autospeak = !!d.jlpt_autospeak;
-  // restore custom words & mastery (ถ้ามีในไฟล์)
+  // restore custom words, mastery & review list (ถ้ามีในไฟล์)
   if ("jlpt_custom_words" in d && Array.isArray(d.jlpt_custom_words))
     out.jlpt_custom_words = d.jlpt_custom_words;
   if (
@@ -243,6 +244,8 @@ function parseBackup(text) {
     !Array.isArray(d.jlpt_mastery_v2)
   )
     out.jlpt_mastery_v2 = d.jlpt_mastery_v2;
+  if ("jlpt_review_list" in d && Array.isArray(d.jlpt_review_list))
+    out.jlpt_review_list = d.jlpt_review_list;
 
   if (Object.keys(out).length === 0)
     throw new Error("ไม่พบข้อมูลที่นำเข้าได้ในไฟล์");

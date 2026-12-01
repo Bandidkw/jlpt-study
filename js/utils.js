@@ -391,3 +391,29 @@ function formatJpText(str) {
 function srsKey(d) {
   return d.c || d.w || d.k || d.p || "";
 }
+
+// Shared SRS, Streak & Date helpers (used by both index.html / backup.js and flashcard.js)
+function getSRS() {
+  return loadLS("jlpt_srs", {});
+}
+function saveSRS(d) {
+  saveLS("jlpt_srs", d);
+}
+
+function getStreak() {
+  return loadLS("jlpt_streak", { dates: [], lastDate: "" });
+}
+function saveStreak(d) {
+  saveLS("jlpt_streak", d);
+}
+
+function todayStr() {
+  const d = new Date();
+  return (
+    d.getFullYear() +
+    "-" +
+    String(d.getMonth() + 1).padStart(2, "0") +
+    "-" +
+    String(d.getDate()).padStart(2, "0")
+  );
+}

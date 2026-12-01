@@ -32,39 +32,12 @@ function saveLS(k, v) {
   } catch {}
 }
 
-// SRS: {word -> {ease, interval, due, reps}}
-function getSRS() {
-  return loadLS("jlpt_srs", {});
-}
-function saveSRS(d) {
-  saveLS("jlpt_srs", d);
-}
-
-// Streak: {dates:[...], lastDate:'YYYY-MM-DD'}
-function getStreak() {
-  return loadLS("jlpt_streak", { dates: [], lastDate: "" });
-}
-function saveStreak(d) {
-  saveLS("jlpt_streak", d);
-}
-
-// Lifetime stats
+// Lifetime stats (SRS, Streak, todayStr are defined in js/utils.js)
 function getLifeStats() {
   return loadLS("jlpt_life", { sessions: 0, totalRight: 0, totalWrong: 0 });
 }
 function saveLifeStats(d) {
   saveLS("jlpt_life", d);
-}
-
-function todayStr() {
-  const d = new Date();
-  return (
-    d.getFullYear() +
-    "-" +
-    String(d.getMonth() + 1).padStart(2, "0") +
-    "-" +
-    String(d.getDate()).padStart(2, "0")
-  );
 }
 
 function markTodayDone() {
