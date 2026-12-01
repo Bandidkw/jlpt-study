@@ -6,73 +6,15 @@
 // ══════════════════════════════════════════════════════════
 const DEFAULT_WORDS = [
   {
-    id: "ex_1",
-    jp: "学生",
-    rd: "がくせい",
-    th: "นักเรียน, นักศึกษา",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  { id: "ex_2", jp: "本", rd: "ほん", th: "หนังสือ", ch: "ตัวอย่าง", ex: true },
-  {
-    id: "ex_3",
-    jp: "先生",
-    rd: "せんせい",
-    th: "ครู, อาจารย์",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  {
-    id: "ex_4",
-    jp: "日本語",
-    rd: "にほんご",
-    th: "ภาษาญี่ปุ่น",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  {
-    id: "ex_5",
-    jp: "友達",
-    rd: "ともだち",
-    th: "เพื่อน",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  {
-    id: "ex_6",
-    jp: "学校",
-    rd: "がっこう",
-    th: "โรงเรียน",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  {
-    id: "ex_7",
-    jp: "食べる",
-    rd: "たべる",
-    th: "กิน, รับประทาน",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  { id: "ex_8", jp: "行く", rd: "いく", th: "ไป", ch: "ตัวอย่าง", ex: true },
-  {
-    id: "ex_9",
-    jp: "見る",
-    rd: "みる",
-    th: "ดู, มอง",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  {
-    id: "ex_10",
-    jp: "車",
-    rd: "くるま",
-    th: "รถยนต์",
-    ch: "ตัวอย่าง",
-    ex: true,
-  },
-  {
-  id: "ex_11",
+  id: "ex_1",
+  jp: "車",
+  rd: "くるま",
+  th: "รถยนต์",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_2",
   jp: "わたし",
   rd: "わたし",
   th: "ฉัน ผม ดิฉัน",
@@ -80,7 +22,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_12",
+  id: "ex_3",
   jp: "あなた",
   rd: "あなた",
   th: "คุณ",
@@ -88,7 +30,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_13",
+  id: "ex_4",
   jp: "あの人",
   rd: "あのひと",
   th: "คนนั้น",
@@ -96,7 +38,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_14",
+  id: "ex_5",
   jp: "あの方",
   rd: "あのかた",
   th: "คนนั้น (แบบสุภาพ)",
@@ -104,7 +46,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_15",
+  id: "ex_6",
   jp: "〜さん",
   rd: "〜さん",
   th: "คุณ~ นาย~ นาง~ (ต่อท้ายชื่อคน)",
@@ -112,7 +54,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_16",
+  id: "ex_7",
   jp: "〜ちゃん",
   rd: "〜ちゃん",
   th: "หนู~ (ต่อท้ายชื่อเด็ก)",
@@ -120,7 +62,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_17",
+  id: "ex_8",
   jp: "〜人",
   rd: "〜じん",
   th: "ชาว~ คน~ (สัญชาติ)",
@@ -128,7 +70,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_18",
+  id: "ex_9",
   jp: "先生",
   rd: "せんせい",
   th: "คุณครู อาจารย์ (ไม่ใช้พูดถึงอาชีพตัวเอง)",
@@ -136,7 +78,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_19",
+  id: "ex_10",
   jp: "教師",
   rd: "きょうし",
   th: "ครู ผู้สอน (พูดถึงอาชีพตัวเอง)",
@@ -144,7 +86,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_20",
+  id: "ex_11",
   jp: "学生",
   rd: "がくせい",
   th: "นักเรียน นักศึกษา",
@@ -152,7 +94,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_21",
+  id: "ex_12",
   jp: "会社員",
   rd: "かいしゃいん",
   th: "พนักงานบริษัท",
@@ -160,7 +102,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_22",
+  id: "ex_13",
   jp: "社員",
   rd: "しゃいん",
   th: "พนักงานบริษัท ~ (ต่อท้ายชื่อบริษัท)",
@@ -168,7 +110,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_23",
+  id: "ex_14",
   jp: "銀行員",
   rd: "ぎんこういん",
   th: "พนักงานธนาคาร",
@@ -176,7 +118,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_24",
+  id: "ex_15",
   jp: "医者",
   rd: "いしゃ",
   th: "หมอ แพทย์",
@@ -184,7 +126,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_25",
+  id: "ex_16",
   jp: "研究者",
   rd: "けんきゅうしゃ",
   th: "นักวิจัย",
@@ -192,7 +134,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_26",
+  id: "ex_17",
   jp: "大学",
   rd: "だいがく",
   th: "มหาวิทยาลัย",
@@ -200,7 +142,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_27",
+  id: "ex_18",
   jp: "病院",
   rd: "びょういん",
   th: "โรงพยาบาล",
@@ -208,7 +150,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_28",
+  id: "ex_19",
   jp: "だれ",
   rd: "だれ",
   th: "ใคร (สุภาพ: どなた)",
@@ -216,7 +158,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_29",
+  id: "ex_20",
   jp: "〜歳",
   rd: "〜さい",
   th: "อายุ ~ ปี",
@@ -224,7 +166,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_30",
+  id: "ex_21",
   jp: "何歳",
   rd: "なんさい",
   th: "อายุเท่าไร (สุภาพ: おいくつ)",
@@ -232,7 +174,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_31",
+  id: "ex_22",
   jp: "はい",
   rd: "はい",
   th: "ใช่ ครับ/ค่ะ",
@@ -240,7 +182,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_32",
+  id: "ex_23",
   jp: "いいえ",
   rd: "いいえ",
   th: "ไม่ใช่ เปล่า",
@@ -248,7 +190,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_33",
+  id: "ex_24",
   jp: "初めまして",
   rd: "はじめまして",
   th: "ยินดีที่ได้รู้จัก (พูดตอนพบกันครั้งแรก)",
@@ -256,7 +198,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_34",
+  id: "ex_25",
   jp: "〜から来ました",
   rd: "〜からきました",
   th: "(ฉัน) มาจาก ~",
@@ -264,7 +206,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_35",
+  id: "ex_26",
   jp: "どうぞよろしく",
   rd: "どうぞよろしく",
   th: "ฝากเนื้อฝากตัวด้วย",
@@ -272,7 +214,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_36",
+  id: "ex_27",
   jp: "失礼ですが",
   rd: "しつれいですが",
   th: "ขอประทานโทษ (ก่อนถามเรื่องส่วนตัว)",
@@ -280,7 +222,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_37",
+  id: "ex_28",
   jp: "お名前は?",
   rd: "おなまえは",
   th: "ขอทราบชื่อด้วย",
@@ -288,7 +230,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_38",
+  id: "ex_29",
   jp: "こちらは〜さんです",
   rd: "こちらは〜さんです",
   th: "นี่คือคุณ ~ (แนะนำคน)",
@@ -296,7 +238,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_39",
+  id: "ex_30",
   jp: "おはようございます",
   rd: "おはようございます",
   th: "สวัสดีตอนเช้า",
@@ -304,7 +246,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_40",
+  id: "ex_31",
   jp: "アメリカ",
   rd: "アメリカ",
   th: "สหรัฐอเมริกา",
@@ -312,7 +254,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_41",
+  id: "ex_32",
   jp: "イギリス",
   rd: "イギリス",
   th: "อังกฤษ",
@@ -320,7 +262,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_42",
+  id: "ex_33",
   jp: "インド",
   rd: "インド",
   th: "อินเดีย",
@@ -328,7 +270,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_43",
+  id: "ex_34",
   jp: "インドネシア",
   rd: "インドネシア",
   th: "อินโดนีเซีย",
@@ -336,7 +278,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_44",
+  id: "ex_35",
   jp: "韓国",
   rd: "かんこく",
   th: "เกาหลีใต้",
@@ -344,7 +286,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_45",
+  id: "ex_36",
   jp: "タイ",
   rd: "タイ",
   th: "ไทย",
@@ -352,7 +294,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_46",
+  id: "ex_37",
   jp: "中国",
   rd: "ちゅうごく",
   th: "จีน",
@@ -360,7 +302,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_47",
+  id: "ex_38",
   jp: "ドイツ",
   rd: "ドイツ",
   th: "เยอรมนี",
@@ -368,7 +310,7 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_48",
+  id: "ex_39",
   jp: "日本",
   rd: "にほん",
   th: "ญี่ปุ่น",
@@ -376,11 +318,67 @@ const DEFAULT_WORDS = [
   ex: true,
 },
 {
-  id: "ex_49",
+  id: "ex_40",
   jp: "ブラジル",
   rd: "ブラジル",
   th: "บราซิล",
   ch: "บทที่ 1",
+  ex: true,
+},
+{
+  id: "ex_41",
+  jp: "本",
+  rd: "ほん",
+  th: "หนังสือ",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_42",
+  jp: "日本語",
+  rd: "にほんご",
+  th: "ภาษาญี่ปุ่น",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_43",
+  jp: "友達",
+  rd: "ともだち",
+  th: "เพื่อน",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_44",
+  jp: "学校",
+  rd: "がっこう",
+  th: "โรงเรียน",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_45",
+  jp: "食べる",
+  rd: "たべる",
+  th: "กิน, รับประทาน",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_46",
+  jp: "行く",
+  rd: "いく",
+  th: "ไป",
+  ch: "ตัวอย่าง",
+  ex: true,
+},
+{
+  id: "ex_47",
+  jp: "見る",
+  rd: "みる",
+  th: "ดู, มอง",
+  ch: "ตัวอย่าง",
   ex: true,
 },
 ];
