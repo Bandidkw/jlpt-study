@@ -427,6 +427,16 @@ let statusFilter = "all"; // 'all' | 'repair' | 'untested'
 let currentSubCat = "ทุกบท"; // backward compatibility alias
 let questionDirection = "mixed"; // 'mixed' | 'm1' (jp->th) | 'm2' (th->jp) | 'm3' (kanji->rd)
 let questionCountMode = 10; // 10 | 20 | 'all'
+let hideSampleWords = loadLS("jlpt_hide_samples", true);
+
+function formatChapterLabel(ch) {
+  const s = String(ch || "").trim();
+  if (!s) return "ทั่วไป";
+  if (/^\d+$/.test(s)) return `บท ${s}`;
+  const m = s.match(/^บทที่\s*(\d+)$/);
+  if (m) return `บท ${m[1]}`;
+  return s;
+}
 
 // Phase 1: Modalities & Speed Run State
 let quizInteraction = "choice"; // 'choice' | 'typing' | 'listening' | 'speedrun'
@@ -450,6 +460,8 @@ let quizTimerId = null;
 let qStartTime = 0;
 let currentElapsedMs = 0;
 let quizAnswered = false;
+let currentCorrectAnswer = "";
+let twoStepState = null; // { step: 1|2, readingOk: bool, readingMs: number, userReading: string, skippedReading: bool, hasKanji: bool, step2StartTime: number }
 
 // ══════════════════════════════════════════════════════════
 //  MASTERY LOGIC (แม่น / นิ่ง / ซ่อม / ยังไม่ทดสอบ)
@@ -496,7 +508,11 @@ function updateItemMastery(item, isCorrect, elapsedMs) {
 // ══════════════════════════════════════════════════════════
 function getPoolForLevel(level) {
   if (level === "custom") {
-    return getCustomWords().map((w) => ({
+    const allCustom = getCustomWords();
+    const nonSamples = allCustom.filter((w) => !w.ex && w.ch !== "ตัวอย่าง");
+    const source =
+      hideSampleWords && nonSamples.length > 0 ? nonSamples : allCustom;
+    return source.map((w) => ({
       jp: w.jp,
       rd: w.rd || "",
       th: w.th,
@@ -591,6 +607,66 @@ function shuffleArr(a) {
     [b[i], b[j]] = [b[j], b[i]];
   }
   return b;
+}
+
+function tokenizeThai(s) {
+  return new Set(
+    String(s || "")
+      .split(/[,\s/()、]+/)
+      .map((x) => x.trim())
+      .filter(Boolean),
+  );
+}
+
+function shareThaiToken(a, b) {
+  for (const x of a) {
+    if (b.has(x)) return true;
+  }
+  return false;
+}
+
+function pickFairDistractors(target, pool, dir, n = 3) {
+  const targetVal =
+    dir === "m2"
+      ? target.jp
+      : dir === "m3"
+        ? target.rd || target.jp
+        : target.th;
+  const targetTokens = tokenizeThai(target.th);
+  const candidates = shuffleArr(
+    pool.filter((o) => itemKey(o) !== itemKey(target)),
+  );
+  // ลำดับความสำคัญ: บทเดียวกันก่อน
+  candidates.sort(
+    (a, b) => (a.ch === target.ch ? 0 : 1) - (b.ch === target.ch ? 0 : 1),
+  );
+
+  const picked = [];
+  const tryPick = (allowTokenOverlap) => {
+    for (const cand of candidates) {
+      if (picked.length >= n) break;
+      const val =
+        dir === "m2"
+          ? cand.jp
+          : dir === "m3"
+            ? cand.rd || cand.jp
+            : cand.th;
+      if (!val || val === targetVal || picked.includes(val)) continue;
+      if (
+        !allowTokenOverlap &&
+        dir !== "m2" &&
+        dir !== "m3" &&
+        shareThaiToken(tokenizeThai(cand.th), targetTokens)
+      ) {
+        continue;
+      }
+      picked.push(val);
+    }
+  };
+
+  tryPick(false);
+  if (picked.length < n) tryPick(true); // ผ่อนเกณฑ์เฉพาะกรณีตัวหลอกไม่พอ
+  return picked;
 }
 
 function startQuiz() {
@@ -827,7 +903,14 @@ function renderQuizQuestion() {
   const isSpeedRun = quizInteraction === "speedrun";
   const isListening = quizInteraction === "listening";
   const isTyping = quizInteraction === "typing";
+  const isReadMeaning = quizInteraction === "read_meaning";
   const speedThreshold = isTyping ? 6000 : 4000;
+
+  if (isReadMeaning) {
+    renderTwoStepQuestion(item, allPool);
+    return;
+  }
+  twoStepState = null;
 
   let dir = questionDirection;
   if (isListening) {
@@ -861,19 +944,8 @@ function renderQuizQuestion() {
     dirBadge = "พิมพ์คำอ่าน (โรมาจิ)";
     const isBig = item.jp.length <= 4;
     questionPrompt = `<div class="${isBig ? "q-text-large" : "q-text-medium"}">${formatJpText(item.jp)}</div>`;
-
-    // ไม่แสดงความหมายหากเป็นฮิรางานะ/คาตาคานะ หรือความหมายตรงกับคำอ่าน เพื่อไม่ให้เฉลยคำตอบ
-    const isKana = currentLevel === "hiragana" || currentLevel === "katakana";
-    const isRedundant =
-      !item.th ||
-      isKana ||
-      item.th.startsWith("เสียงอ่าน") ||
-      normalizeRomaji(item.th) === normalizeRomaji(item.rd || "");
-    if (!isRedundant) {
-      questionSub = `<div class="q-sub-text" style="color:#cbd5e1;">ความหมาย: ${item.th}</div>`;
-    } else {
-      questionSub = "";
-    }
+    // ซ่อนความหมายก่อนตอบเพื่อไม่ให้เฉลยคำตอบในโหมดพิมพ์
+    questionSub = "";
     correctAnswer = item.rd || kanaToRomaji(item.jp);
   } else if (dir === "m2") {
     dirBadge = "ความหมาย → คำ";
@@ -893,33 +965,18 @@ function renderQuizQuestion() {
       currentLevel !== "hiragana" &&
       currentLevel !== "katakana"
     ) {
-      questionSub = `<div class="q-sub-text">（${item.rd}）</div>`;
+      questionSub = `
+        <button type="button" class="q-hint-btn" id="btn-show-reading" onclick="revealQuestionReading()">ดูคำอ่าน</button>
+        <div class="q-sub-text" id="q-reading-reveal" style="display:none;">（${item.rd}）</div>
+      `;
     }
     correctAnswer = item.th;
   }
 
   let choicesHtml = "";
+  currentCorrectAnswer = correctAnswer;
   if (!isTyping) {
-    const others = allPool.filter((o) => itemKey(o) !== itemKey(item));
-    others.sort((a, b) => {
-      const wa = (a.ch === item.ch ? 0 : 2) + Math.random();
-      const wb = (b.ch === item.ch ? 0 : 2) + Math.random();
-      return wa - wb;
-    });
-
-    const wrongChoices = [];
-    for (let candidate of others) {
-      let val = "";
-      if (dir === "m2") val = candidate.jp;
-      else if (dir === "m3") val = candidate.rd || candidate.jp;
-      else val = candidate.th;
-
-      if (val && val !== correctAnswer && !wrongChoices.includes(val)) {
-        wrongChoices.push(val);
-        if (wrongChoices.length >= 3) break;
-      }
-    }
-
+    const wrongChoices = pickFairDistractors(item, allPool, dir, 3);
     const choices = shuffleArr([correctAnswer, ...wrongChoices]);
     choicesHtml = `
       <div class="choices-grid" id="choices-grid">
@@ -997,6 +1054,12 @@ function renderQuizQuestion() {
 
       ${choicesHtml}
 
+      ${
+        !isSpeedRun
+          ? `<div class="quiz-skip-wrap" id="quiz-skip-wrap"><button type="button" class="btn-skip-q" onclick="skipQuizQuestion()">ไม่รู้ / ข้าม</button></div>`
+          : ""
+      }
+
       <div id="quiz-feedback-wrap"></div>
     </div>
   `;
@@ -1014,7 +1077,10 @@ function renderQuizQuestion() {
     }
   }, 100);
 
-  setTimeout(() => speakJp(item.jp), isListening ? 100 : 250);
+  // ห้ามเล่นเสียงอัตโนมัติก่อนตอบ ยกเว้นโหมดฟัง (L1)
+  if (isListening) {
+    setTimeout(() => speakJp(item.jp), 100);
+  }
 
   if (isTyping) {
     const inp = document.getElementById("typing-input");
@@ -1041,13 +1107,18 @@ function submitTypingAnswer() {
   clearInterval(quizTimerId);
   const elapsedMs = Date.now() - qStartTime;
   const item = quizDeck[quizIdx];
-  const isCorrect = checkRomajiMatch(val, item.rd, item.jp);
+  const targetKana = item.rd || item.jp;
+  const isCorrect = checkRomajiMatch(val, kanaToRomaji(targetKana), targetKana);
   const isFast = isCorrect && elapsedMs <= 6000;
 
   updateItemMastery(item, isCorrect, elapsedMs);
+  hideSkipButton();
+  speakJp(item.jp);
 
   inp.disabled = true;
   const fbWrap = document.getElementById("quiz-feedback-wrap");
+  hideSkipButton();
+  speakJp(item.jp);
   const targetRom = kanaToRomaji(item.rd || item.jp);
 
   if (isCorrect) {
@@ -1128,6 +1199,8 @@ function submitQuizAnswer(chosenIdx, chosenVal, correctVal) {
   const itemKey_ = itemKey(item);
   if (!isSpeedRun || !speedRunMasteryUpdated.has(itemKey_)) {
     updateItemMastery(item, isCorrect, elapsedMs);
+  hideSkipButton();
+  speakJp(item.jp);
     if (isSpeedRun) speedRunMasteryUpdated.add(itemKey_);
   }
 
@@ -1145,6 +1218,8 @@ function submitQuizAnswer(chosenIdx, chosenVal, correctVal) {
   });
 
   const fbWrap = document.getElementById("quiz-feedback-wrap");
+  hideSkipButton();
+  speakJp(item.jp);
 
   if (isSpeedRun) {
     if (isCorrect) {
@@ -1217,6 +1292,363 @@ function submitQuizAnswer(chosenIdx, chosenVal, correctVal) {
   }
 }
 
+function renderTwoStepQuestion(item, allPool) {
+  const hasKanji = !!(item.jp && item.rd && item.jp !== item.rd);
+  twoStepState = {
+    step: hasKanji ? 1 : 2,
+    readingOk: true,
+    readingMs: 0,
+    userReading: "",
+    skippedReading: false,
+    hasKanji,
+    step2StartTime: 0,
+  };
+  renderTwoStepView(item, allPool);
+}
+
+function renderTwoStepView(item, allPool) {
+  const st = twoStepState;
+  const isStep1 = st.step === 1;
+  const stepBadge = st.hasKanji
+    ? `อ่าน + ความหมาย · ขั้น ${st.step}/2`
+    : `อ่าน + ความหมาย · คำคานะ`;
+  const isBig = item.jp.length <= 4;
+  const questionPrompt = `<div class="${isBig ? "q-text-large" : "q-text-medium"}">${formatJpText(item.jp)}</div>`;
+
+  let step1Banner = "";
+  if (!isStep1 && st.hasKanji) {
+    const targetRom = kanaToRomaji(item.rd || item.jp);
+    step1Banner = st.readingOk
+      ? `<div class="twostep-pill twostep-ok">✓ ขั้น 1 อ่านถูก (${item.rd} · ${targetRom})</div>`
+      : `<div class="twostep-pill twostep-bad">✕ ขั้น 1 ${st.skippedReading ? "ข้าม" : "อ่านผิด"} — คำอ่าน: ${item.rd} · ${targetRom}</div>`;
+  }
+
+  let bodyHtml = "";
+  if (isStep1) {
+    bodyHtml = `
+      <div class="twostep-instruction">ขั้นที่ 1: พิมพ์คำอ่าน (โรมาจิ / คานะ)</div>
+      <div class="typing-wrap">
+        <input type="text" id="typing-input" class="typing-input" placeholder="พิมพ์เสียงอ่านโรมาจิ แล้วกด Enter..." autocomplete="off" autofocus>
+        <button class="btn-typing-submit" onclick="submitTwoStepReading()">ตรวจขั้น 1 (Enter)</button>
+      </div>
+    `;
+  } else {
+    const correctAnswer = item.th;
+    currentCorrectAnswer = correctAnswer;
+    const wrongChoices = pickFairDistractors(item, allPool, "m1", 3);
+    const choices = shuffleArr([correctAnswer, ...wrongChoices]);
+    bodyHtml = `
+      <div class="twostep-instruction">${st.hasKanji ? "ขั้นที่ 2: " : ""}เลือกความหมายที่ถูกต้อง</div>
+      <div class="choices-grid" id="choices-grid">
+        ${choices
+          .map(
+            (c, i) => `
+          <button class="choice-btn" id="choice-${i}" onclick="submitTwoStepMeaning(${i}, '${escapeQuotes(c)}', '${escapeQuotes(correctAnswer)}')">
+            <span class="choice-key">[${i + 1}]</span>
+            <span>${formatJpText(c)}</span>
+          </button>
+        `,
+          )
+          .join("")}
+      </div>
+    `;
+  }
+
+  const container = document.getElementById("main-content");
+  container.innerHTML = `
+    <div class="quiz-card">
+      <div class="quiz-header">
+        <span class="q-progress-lbl">ข้อ ${quizIdx + 1} / ${quizDeck.length}</span>
+        <span class="q-mode-badge">${stepBadge}</span>
+        <div class="timer-badge">
+          <span class="timer-dot" id="live-timer-dot"></span>
+          <span id="live-timer-txt">0.0s</span>
+        </div>
+      </div>
+
+      <div class="question-box">
+        ${questionPrompt}
+        ${step1Banner}
+        <button class="q-audio-btn" onclick="speakJp('${item.jp}')">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          ฟังเสียง
+        </button>
+      </div>
+
+      ${bodyHtml}
+
+      <div class="quiz-skip-wrap" id="quiz-skip-wrap">
+        <button type="button" class="btn-skip-q" onclick="skipQuizQuestion()">ไม่รู้ / ข้าม</button>
+      </div>
+
+      <div id="quiz-feedback-wrap"></div>
+    </div>
+  `;
+
+  clearInterval(quizTimerId);
+  const speedThreshold = isStep1 ? 6000 : 4000;
+  qStartTime = Date.now();
+  if (!isStep1) st.step2StartTime = qStartTime;
+  currentElapsedMs = 0;
+  quizTimerId = setInterval(() => {
+    currentElapsedMs = Date.now() - qStartTime;
+    const sec = (currentElapsedMs / 1000).toFixed(1);
+    const txtEl = document.getElementById("live-timer-txt");
+    const dotEl = document.getElementById("live-timer-dot");
+    if (txtEl) txtEl.textContent = `${sec}s`;
+    if (dotEl && currentElapsedMs > speedThreshold) {
+      dotEl.className = "timer-dot slow";
+    }
+  }, 100);
+
+  if (isStep1) {
+    const inp = document.getElementById("typing-input");
+    if (inp) {
+      inp.focus();
+      inp.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitTwoStepReading();
+        }
+      });
+    }
+  }
+}
+
+function submitTwoStepReading() {
+  if (quizAnswered || !twoStepState || twoStepState.step !== 1) return;
+  const inp = document.getElementById("typing-input");
+  if (!inp) return;
+  const val = inp.value.trim();
+  if (!val) return;
+
+  clearInterval(quizTimerId);
+  const item = quizDeck[quizIdx];
+  const elapsedMs = Date.now() - qStartTime;
+  const targetKana = item.rd || item.jp;
+  twoStepState.readingOk = checkRomajiMatch(
+    val,
+    kanaToRomaji(targetKana),
+    targetKana,
+  );
+  twoStepState.readingMs = elapsedMs;
+  twoStepState.userReading = val;
+  twoStepState.step = 2;
+
+  renderTwoStepView(item, getPoolForLevel(currentLevel));
+}
+
+function submitTwoStepMeaning(chosenIdx, chosenVal, correctVal) {
+  if (quizAnswered || !twoStepState) return;
+  quizAnswered = true;
+  clearInterval(quizTimerId);
+  hideSkipButton();
+
+  const item = quizDeck[quizIdx];
+  const step2Ms = Date.now() - (twoStepState.step2StartTime || qStartTime);
+  const totalMs = (twoStepState.readingMs || 0) + step2Ms;
+  const meaningOk = chosenVal === correctVal;
+  const totalOk = twoStepState.readingOk && meaningOk;
+  const fastLimit = twoStepState.hasKanji ? 10000 : 4000;
+  const isFast = totalOk && totalMs <= fastLimit;
+
+  updateItemMastery(item, totalOk, totalMs);
+  speakJp(item.jp);
+
+  document.querySelectorAll(".choice-btn").forEach((btn, idx) => {
+    const textSpan = btn.querySelector("span:last-child");
+    const val = textSpan ? textSpan.textContent.trim() : btn.textContent.trim();
+    if (val === correctVal) {
+      btn.className = "choice-btn correct";
+    } else if (idx === chosenIdx && !meaningOk) {
+      btn.className = "choice-btn wrong";
+    } else {
+      btn.className = "choice-btn reveal";
+    }
+    btn.onclick = null;
+  });
+
+  const fbWrap = document.getElementById("quiz-feedback-wrap");
+  const targetRom = kanaToRomaji(item.rd || item.jp);
+  const summaryLine = `${formatJpText(item.jp)} ${item.rd ? `(${item.rd} · ${targetRom})` : ""} = ${item.th}`;
+
+  if (totalOk) {
+    quizScore++;
+    if (isFast) {
+      quizFastCount++;
+      fbWrap.innerHTML = `
+        <div class="feedback-box fb-fast">
+          <b>แม่นยำและรวดเร็ว!</b> (${(totalMs / 1000).toFixed(1)} วิ)
+          <div style="font-size:12px;margin-top:4px;color:#d1fae5;">${summaryLine}</div>
+        </div>
+      `;
+      setTimeout(() => {
+        quizIdx++;
+        renderQuizQuestion();
+      }, 900);
+      return;
+    } else {
+      quizSlowCount++;
+      quizSlowItems.push({
+        item,
+        elapsedMs: totalMs,
+        correctVal: `${item.rd} · ${item.th}`,
+      });
+      fbWrap.innerHTML = `
+        <div class="feedback-box fb-slow">
+          ✓ <b>ถูกครบทั้งคู่</b> แต่ใช้เวลา ${(totalMs / 1000).toFixed(1)} วินาที
+          <div style="font-size:12px;margin-top:4px;color:#cbd5e1;">${summaryLine}</div>
+        </div>
+        <button class="btn-next-q" onclick="advanceNext()">ถัดไป (Enter) →</button>
+      `;
+    }
+  } else {
+    quizWrongCount++;
+    const failedParts = [];
+    if (twoStepState.hasKanji && !twoStepState.readingOk)
+      failedParts.push("ขั้นอ่าน");
+    if (!meaningOk) failedParts.push("ขั้นความหมาย");
+    const failDetail = `พลาด: ${failedParts.join(" + ")}`;
+    quizMistakes.push({
+      item,
+      elapsedMs: totalMs,
+      correctVal: `${item.rd ? `${item.rd} · ` : ""}${item.th}`,
+      failDetail,
+    });
+    fbWrap.innerHTML = `
+      <div class="feedback-box fb-wrong">
+        ✕ <b>${failDetail}</b>
+        <div style="font-size:12px;margin-top:4px;color:#fca5a5;">${summaryLine}</div>
+      </div>
+      <button class="btn-next-q" onclick="advanceNext()">ถัดไป (Enter) →</button>
+    `;
+  }
+}
+
+function revealQuestionReading() {
+  const btn = document.getElementById("btn-show-reading");
+  const el = document.getElementById("q-reading-reveal");
+  if (btn) btn.style.display = "none";
+  if (el) el.style.display = "block";
+}
+
+function hideSkipButton() {
+  const wrap = document.getElementById("quiz-skip-wrap");
+  if (wrap) wrap.style.display = "none";
+}
+
+function skipQuizQuestion() {
+  if (quizAnswered) return;
+  const item = quizDeck[quizIdx];
+
+  // กรณีโหมด "อ่าน + ความหมาย" ขั้นที่ 1: ข้ามขั้นอ่านแล้วไปต่อขั้นความหมาย
+  if (
+    quizInteraction === "read_meaning" &&
+    twoStepState &&
+    twoStepState.step === 1
+  ) {
+    clearInterval(quizTimerId);
+    twoStepState.readingOk = false;
+    twoStepState.skippedReading = true;
+    twoStepState.readingMs = Date.now() - qStartTime;
+    twoStepState.step = 2;
+    renderTwoStepView(item, getPoolForLevel(currentLevel));
+    return;
+  }
+
+  quizAnswered = true;
+  clearInterval(quizTimerId);
+  hideSkipButton();
+
+  const elapsedMs = Date.now() - qStartTime;
+  const isTyping = quizInteraction === "typing";
+
+  updateItemMastery(item, false, elapsedMs);
+  quizWrongCount++;
+
+  if (quizInteraction === "read_meaning" && twoStepState) {
+    const totalMs = (twoStepState.readingMs || 0) + elapsedMs;
+    const failedParts = [];
+    if (twoStepState.hasKanji && !twoStepState.readingOk)
+      failedParts.push("ขั้นอ่าน");
+    failedParts.push("ขั้นความหมาย (ข้าม)");
+    const failDetail = `พลาด: ${failedParts.join(" + ")}`;
+    const targetRom = kanaToRomaji(item.rd || item.jp);
+
+    document.querySelectorAll(".choice-btn").forEach((btn) => {
+      const span = btn.querySelector("span:last-child");
+      const val = span ? span.textContent.trim() : btn.textContent.trim();
+      btn.className =
+        val === currentCorrectAnswer ? "choice-btn correct" : "choice-btn reveal";
+      btn.onclick = null;
+    });
+
+    quizMistakes.push({
+      item,
+      elapsedMs: totalMs,
+      correctVal: `${item.rd ? `${item.rd} · ` : ""}${item.th}`,
+      failDetail,
+    });
+    const fbWrap = document.getElementById("quiz-feedback-wrap");
+    if (fbWrap) {
+      fbWrap.innerHTML = `
+        <div class="feedback-box fb-wrong">
+          ✕ <b>${failDetail}</b>
+          <div style="font-size:12px;margin-top:4px;color:#fca5a5;">${formatJpText(item.jp)} ${item.rd ? `(${item.rd} · ${targetRom})` : ""} = ${item.th}</div>
+        </div>
+        <button class="btn-next-q" onclick="advanceNext()">ถัดไป (Enter) →</button>
+      `;
+    }
+    speakJp(item.jp);
+    return;
+  }
+
+  if (isTyping) {
+    const inp = document.getElementById("typing-input");
+    if (inp) {
+      inp.disabled = true;
+      inp.className = "typing-input wrong";
+    }
+    const targetRom = kanaToRomaji(item.rd || item.jp);
+    const correctVal = `${item.rd ? `${item.rd} · ` : ""}${targetRom}`;
+    quizMistakes.push({ item, elapsedMs, correctVal });
+    const fbWrap = document.getElementById("quiz-feedback-wrap");
+    if (fbWrap) {
+      fbWrap.innerHTML = `
+        <div class="feedback-box fb-wrong">
+          ✕ <b>ข้ามข้อนี้ — คำตอบคือ: ${correctVal}</b>
+          <div style="font-size:12px;margin-top:4px;color:#fca5a5;">${formatJpText(item.jp)} = ${item.th}</div>
+        </div>
+        <button class="btn-next-q" onclick="advanceNext()">ถัดไป (Enter) →</button>
+      `;
+    }
+  } else {
+    const correctVal = currentCorrectAnswer || item.th;
+
+    document.querySelectorAll(".choice-btn").forEach((btn) => {
+      const span = btn.querySelector("span:last-child");
+      const val = span ? span.textContent.trim() : btn.textContent.trim();
+      btn.className =
+        val === correctVal ? "choice-btn correct" : "choice-btn reveal";
+      btn.onclick = null;
+    });
+
+    quizMistakes.push({ item, elapsedMs, correctVal });
+    const fbWrap = document.getElementById("quiz-feedback-wrap");
+    if (fbWrap) {
+      fbWrap.innerHTML = `
+        <div class="feedback-box fb-wrong">
+          ✕ <b>ข้ามข้อนี้ — คำตอบที่ถูกต้องคือ: ${correctVal}</b>
+          <div style="font-size:12px;margin-top:4px;color:#fca5a5;">${item.jp} ${item.rd ? `(${item.rd})` : ""} = ${item.th}</div>
+        </div>
+        <button class="btn-next-q" onclick="advanceNext()">ถัดไป →</button>
+      `;
+    }
+  }
+
+  speakJp(item.jp);
+}
+
 function advanceNext() {
   quizIdx++;
   renderQuizQuestion();
@@ -1283,9 +1715,9 @@ function renderQuizSummary() {
   if (selectedChapters.length === 0) {
     chDisplayLabel = "ทุกบท";
   } else if (selectedChapters.length <= 3) {
-    chDisplayLabel = selectedChapters.join(", ");
+    chDisplayLabel = selectedChapters.map(formatChapterLabel).join(", ");
   } else {
-    chDisplayLabel = `${selectedChapters.slice(0, 2).join(", ")} และอีก ${selectedChapters.length - 2} บท`;
+    chDisplayLabel = `${selectedChapters.slice(0, 2).map(formatChapterLabel).join(", ")} และอีก ${selectedChapters.length - 2} บท`;
   }
   if (statusFilter === "repair") {
     chDisplayLabel += " (ที่ยังติด)";
@@ -1322,6 +1754,7 @@ function renderQuizSummary() {
           <div class="mistake-item">
             <div>
               <b>${formatJpText(m.item.jp)}</b> ${m.item.rd ? `<span style="color:#94a3b8">(${m.item.rd})</span>` : ""}
+              ${m.failDetail ? `<span class="mistake-step-tag">${m.failDetail}</span>` : ""}
               ${showMeaning ? `<div style="font-size:12px;color:#38bdf8">${m.item.th}</div>` : ""}
               <div style="font-size:11.5px;color:#fca5a5;margin-top:2px;">คำตอบที่ถูก: ${m.correctVal}</div>
             </div>

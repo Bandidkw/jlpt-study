@@ -350,7 +350,10 @@ function checkRomajiMatch(userInput, targetRomaji, targetKana) {
   // Direct match with input if user typed Japanese kana
   if (targetKana && userInput.trim() === targetKana.trim()) return true;
 
-  const t = normalizeRomaji(targetRomaji || kanaToRomaji(targetKana));
+  const rawTarget = targetRomaji || kanaToRomaji(targetKana);
+  const t = normalizeRomaji(
+    /[\u3040-\u30ff]/.test(rawTarget) ? kanaToRomaji(rawTarget) : rawTarget,
+  );
   if (u === t) return true;
 
   // Comprehensive Alternate spellings: Hepburn, Nihon-shiki, Kunrei-shiki, IME

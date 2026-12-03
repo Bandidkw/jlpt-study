@@ -269,9 +269,9 @@ function renderTestHome(container) {
   if (selectedChapters.length === 0) {
     chDisplayLabel = "ทุกบท";
   } else if (selectedChapters.length <= 3) {
-    chDisplayLabel = selectedChapters.join(", ");
+    chDisplayLabel = selectedChapters.map(formatChapterLabel).join(", ");
   } else {
-    chDisplayLabel = `${selectedChapters.slice(0, 2).join(", ")} และอีก ${selectedChapters.length - 2} บท`;
+    chDisplayLabel = `${selectedChapters.slice(0, 2).map(formatChapterLabel).join(", ")} และอีก ${selectedChapters.length - 2} บท`;
   }
   if (statusFilter === "repair") {
     chDisplayLabel += " (ที่ยังติด)";
@@ -311,7 +311,7 @@ function renderTestHome(container) {
       .map((ch) => {
         const cnt = pool.filter((p) => p.ch === ch).length;
         const isAct = selectedChapters.includes(ch);
-        return `<button class="chip${isAct ? " active" : ""}" onclick="toggleChapter('${ch}')">${ch} (${cnt})</button>`;
+        return `<button class="chip${isAct ? " active" : ""}" onclick="toggleChapter('${escapeQuotes(ch)}')">${formatChapterLabel(ch)} (${cnt})</button>`;
       })
       .join("");
   }
@@ -325,6 +325,7 @@ function renderTestHome(container) {
         <div class="chips-row">
           <button class="chip${quizInteraction === "choice" ? " active" : ""}" onclick="selectInteraction('choice')">4 ตัวเลือก</button>
           <button class="chip${quizInteraction === "typing" ? " active" : ""}" onclick="selectInteraction('typing')">พิมพ์คำอ่าน (Typing)</button>
+          <button class="chip${quizInteraction === "read_meaning" ? " active" : ""}" onclick="selectInteraction('read_meaning')">อ่าน + ความหมาย (2 ขั้น)</button>
           <button class="chip${quizInteraction === "listening" ? " active" : ""}" onclick="selectInteraction('listening')">ควิซการฟัง (Listening)</button>
           <button class="chip${quizInteraction === "speedrun" ? " active" : ""}" onclick="selectInteraction('speedrun')">สปีดรัน 60 วิ (Speed Run)</button>
         </div>
@@ -377,8 +378,8 @@ function renderTestHome(container) {
         }
       </div>
 
-      <!-- รูปแบบคำถาม (ซ่อนในโหมดฟังและพิมพ์เพื่อความกระชับ) -->
-      <div class="section-group" style="${quizInteraction === "listening" || quizInteraction === "typing" ? "display:none;" : ""}">
+      <!-- รูปแบบคำถาม (ซ่อนในโหมดฟัง, พิมพ์ และอ่าน+ความหมายเพื่อความกระชับ) -->
+      <div class="section-group" style="${quizInteraction === "listening" || quizInteraction === "typing" || quizInteraction === "read_meaning" ? "display:none;" : ""}">
         <div class="section-label">รูปแบบคำถาม</div>
         <div class="chips-row">
           <button class="chip${questionDirection === "mixed" ? " active" : ""}" onclick="selectDirection('mixed')">ผสม</button>
@@ -410,11 +411,13 @@ function renderTestHome(container) {
         ${
           quizInteraction === "typing"
             ? "โหมดพิมพ์คำอ่าน: พิมพ์โรมาจิหรือฮิรางานะ ตอบถูกภายใน 6 วินาทีนับว่าเร็ว และเลื่อนข้ออัตโนมัติ"
-            : quizInteraction === "listening"
-              ? "โหมดควิซการฟัง: ฟังเสียงอ่านภาษาญี่ปุ่นแล้วเลือกความหมายไทย ตอบถูกภายใน 4 วินาทีนับว่าเร็ว"
-              : quizInteraction === "speedrun"
-                ? "โหมดสปีดรัน: ตอบให้ได้มากที่สุดภายใน 60 วินาที ตอบถูกติดกันเพื่อสะสม Combo ตัวคูณคะแนน!"
-                : "สามารถกดเลือกหลายบทพร้อมกันเพื่อจัดชุดทดสอบเฉพาะกลุ่มได้ ตอบถูกภายใน 4 วินาทีนับว่าเร็ว"
+            : quizInteraction === "read_meaning"
+              ? "โหมดอ่าน + ความหมาย (2 ขั้น): ขั้น 1 พิมพ์คำอ่าน (คำคานะล้วนข้ามไปขั้น 2 อัตโนมัติ) → ขั้น 2 เลือกความหมาย 4 ตัวเลือก ต้องถูกทั้งคู่"
+              : quizInteraction === "listening"
+                ? "โหมดควิซการฟัง: ฟังเสียงอ่านภาษาญี่ปุ่นแล้วเลือกความหมายไทย ตอบถูกภายใน 4 วินาทีนับว่าเร็ว"
+                : quizInteraction === "speedrun"
+                  ? "โหมดสปีดรัน: ตอบให้ได้มากที่สุดภายใน 60 วินาที ตอบถูกติดกันเพื่อสะสม Combo ตัวคูณคะแนน!"
+                  : "สามารถกดเลือกหลายบทพร้อมกันเพื่อจัดชุดทดสอบเฉพาะกลุ่มได้ ตอบถูกภายใน 4 วินาทีนับว่าเร็ว"
         }
       </div>
     </div>
@@ -514,6 +517,10 @@ function renderWordsManager(container) {
   const isCustom = currentLevel === "custom";
   const pool = getPoolForLevel(currentLevel);
   const reviewCount = getReviewList().length;
+  const hasSamples =
+    isCustom && getCustomWords().some((w) => w.ex || w.ch === "ตัวอย่าง");
+  const hasNonSamples =
+    isCustom && getCustomWords().some((w) => !w.ex && w.ch !== "ตัวอย่าง");
 
   container.innerHTML = `
     <div class="quiz-card">
@@ -531,10 +538,21 @@ function renderWordsManager(container) {
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1" ry="1"/></svg>
             วางหลายคำ
           </button>
-          <button class="tool-btn" style="color:#f87171;" onclick="clearSampleWords()">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            ลบตัวอย่าง
-          </button>
+          ${
+            hasSamples && hasNonSamples
+              ? `<button class="tool-btn${hideSampleWords ? " active" : ""}" onclick="toggleHideSamples()">
+                  ${hideSampleWords ? "แสดงคำตัวอย่าง" : "ซ่อนคำตัวอย่าง"}
+                </button>`
+              : ""
+          }
+          ${
+            hasSamples
+              ? `<button class="tool-btn" style="color:#f87171;" onclick="clearSampleWords()">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  ลบตัวอย่าง
+                </button>`
+              : ""
+          }
         `
             : `
           <button class="tool-btn primary" onclick="setAppTab('test')">เริ่มทดสอบ</button>
@@ -598,7 +616,7 @@ function renderWordItems(words) {
       }
 
       // label ใต้อักษร: kana แสดง row, vocab แสดง ch
-      const subLabel = isKana ? item.row || "" : item.ch ? `[${item.ch}]` : "";
+      const subLabel = isKana ? item.row || "" : item.ch ? `[${formatChapterLabel(item.ch)}]` : "";
 
 
       const safeId = (typeof CSS !== "undefined" && typeof CSS.escape === "function")
@@ -698,6 +716,15 @@ function deleteCustomWord(idOrJp) {
     renderMain();
     showToast("ลบคำศัพท์แล้ว");
   });
+}
+
+function toggleHideSamples() {
+  hideSampleWords = !hideSampleWords;
+  saveLS("jlpt_hide_samples", hideSampleWords);
+  selectedChapters = [];
+  updateWordsTabBadge();
+  renderMain();
+  showToast(hideSampleWords ? "ซ่อนคำตัวอย่างแล้ว" : "แสดงคำตัวอย่างแล้ว");
 }
 
 function clearSampleWords() {

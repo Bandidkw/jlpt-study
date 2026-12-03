@@ -1,6 +1,6 @@
 // Service Worker — JLPT Study & Quiz App
-// Cache Version v28: Split N4/N3 Dropdowns, Back to Top & Clean Vector UI
-const CACHE_VERSION = 'jlpt-v28';
+// Cache Version v32: Fix ReferenceError in submitTypingAnswer
+const CACHE_VERSION = 'jlpt-v32';
 const PRECACHE = [
   './',
   './index.html?v=26',
@@ -11,15 +11,15 @@ const PRECACHE = [
   './icon-maskable-512.png',
   './apple-touch-icon.png',
   './css/shared.css?v=26',
-  './css/quiz.css?v=26',
+  './css/quiz.css?v=28',
   './css/flashcard.css?v=26',
-  './js/utils.js?v=26',
+  './js/utils.js?v=29',
   './js/nav.js?v=26',
   './js/backup.js?v=26',
   './js/changelog.js?v=26',
   './js/tts.js?v=26',
-  './js/quiz-engine.js?v=26',
-  './js/quiz-words.js?v=26',
+  './js/quiz-engine.js?v=30',
+  './js/quiz-words.js?v=28',
   './js/flashcard.js?v=26',
   './data/kanji.js?v=26',
   './data/vocab5.js?v=26',
